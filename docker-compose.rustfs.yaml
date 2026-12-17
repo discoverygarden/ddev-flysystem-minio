@@ -1,0 +1,45 @@
+#ddev-generated
+# RustFS, providing an S3-compatible endpoint for flysystem.
+#
+# The S3 API is published through the ddev-router (rather than only on the
+# internal network), such that pre-signed URLs generated in the web container
+# are signed for a host that the browser can also reach.
+services:
+  rustfs:
+    container_name: ddev-${DDEV_SITENAME}-rustfs
+    image: ${RUSTFS_DOCKER_IMAGE:-rustfs/rustfs:1.0.7@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c}
+    hostname: ${DDEV_SITENAME}-rustfs
+    command: ["--address", ":10101", "--console-enable", "--console-address", ":9090"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${FLYSYSTEM_S3_KEY:-ddevs3}
+      RUSTFS_SECRET_KEY: ${FLYSYSTEM_S3_SECRET:-ddevs3secret}
+      VIRTUAL_HOST: $DDEV_HOSTNAME
+      HTTP_EXPOSE: "10100:10101,9089:9090"
+      HTTPS_EXPOSE: "10101:10101,9090:9090"
+    expose:
+      - "10101"
+      - "9090"
+    volumes:
+      - rustfs:/data
+      - ".:/mnt/ddev_config"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost:10101/health/ready"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    restart: "no"
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}
+      com.ddev.approot: ${DDEV_APPROOT}
+    x-ddev:
+      describe-info: |
+        S3 API: ${DDEV_PRIMARY_URL}:10101
+        Console: ${DDEV_PRIMARY_URL}:9090 (ddev rustfs)
+        User: ${FLYSYSTEM_S3_KEY:-ddevs3}
+        Pass: ${FLYSYSTEM_S3_SECRET:-ddevs3secret}
+volumes:
+  rustfs:
+    name: ddev-${DDEV_SITENAME}-rustfs
+    labels:
+      com.ddev.site-name: ${DDEV_SITENAME}

@@ -1,0 +1,102 @@
+#ddev-generated
+services:
+  web:
+    environment:
+      FLYSYSTEM_CONFIG_FILE: /config/flysystem_config.json
+      FLYSYSTEM_S3_KEY: ${FLYSYSTEM_S3_KEY:-ddevs3}
+      FLYSYSTEM_S3_SECRET: ${FLYSYSTEM_S3_SECRET:-ddevs3secret}
+      FLYSYSTEM_S3_BUCKET: ${FLYSYSTEM_S3_BUCKET:-flysystem}
+      FLYSYSTEM_S3_REGION: ${FLYSYSTEM_S3_REGION:-us-east-1}
+      FLYSYSTEM_S3_ENDPOINT: ${FLYSYSTEM_S3_ENDPOINT:-${DDEV_PRIMARY_URL}:10101}
+    configs:
+      - source: flysystem_config.json
+        target: /config/flysystem_config.json
+        # XXX: Despite the default being described as `0444`, it seems to get
+        # `0440` if not set; so, set it.
+        mode: 0444
+    depends_on:
+      rustfs:
+        condition: service_healthy
+configs:
+  flysystem_config.json:
+    content: |
+      {
+        "repo-bin": {
+          "driver": "dgi_s3",
+          "config": {
+            "key": "${FLYSYSTEM_S3_KEY:-ddevs3}",
+            "secret": "${FLYSYSTEM_S3_SECRET:-ddevs3secret}",
+            "bucket": "${FLYSYSTEM_S3_BUCKET:-flysystem}",
+            "public": false,
+            "region": "${FLYSYSTEM_S3_REGION:-us-east-1}",
+            "prefix": "repo-bin",
+            "endpoint": "${FLYSYSTEM_S3_ENDPOINT:-${DDEV_PRIMARY_URL}:10101}",
+            "use_path_style_endpoint": true
+          },
+          "cache": true
+        },
+        "repo-meta": {
+          "driver": "dgi_local",
+          "config": {
+            "root": "/opt/islandora_data/repo-meta"
+          },
+          "replicate": "repo-meta-remote",
+          "cache": false
+        },
+        "repo-meta-remote": {
+          "driver": "dgi_s3",
+          "config": {
+            "key": "${FLYSYSTEM_S3_KEY:-ddevs3}",
+            "secret": "${FLYSYSTEM_S3_SECRET:-ddevs3secret}",
+            "bucket": "${FLYSYSTEM_S3_BUCKET:-flysystem}",
+            "public": false,
+            "region": "${FLYSYSTEM_S3_REGION:-us-east-1}",
+            "prefix": "repo-meta",
+            "endpoint": "${FLYSYSTEM_S3_ENDPOINT:-${DDEV_PRIMARY_URL}:10101}",
+            "use_path_style_endpoint": true
+          },
+          "cache": true
+        },
+        "repo-service": {
+          "driver": "dgi_s3",
+          "config": {
+            "key": "${FLYSYSTEM_S3_KEY:-ddevs3}",
+            "secret": "${FLYSYSTEM_S3_SECRET:-ddevs3secret}",
+            "bucket": "${FLYSYSTEM_S3_BUCKET:-flysystem}",
+            "public": false,
+            "region": "${FLYSYSTEM_S3_REGION:-us-east-1}",
+            "prefix": "repo-service",
+            "endpoint": "${FLYSYSTEM_S3_ENDPOINT:-${DDEV_PRIMARY_URL}:10101}",
+            "use_path_style_endpoint": true
+          },
+          "cache": true
+        },
+        "repo-ingest": {
+          "driver": "dgi_s3",
+          "config": {
+            "key": "${FLYSYSTEM_S3_KEY:-ddevs3}",
+            "secret": "${FLYSYSTEM_S3_SECRET:-ddevs3secret}",
+            "bucket": "${FLYSYSTEM_S3_BUCKET:-flysystem}",
+            "public": false,
+            "region": "${FLYSYSTEM_S3_REGION:-us-east-1}",
+            "prefix": "repo-ingest",
+            "endpoint": "${FLYSYSTEM_S3_ENDPOINT:-${DDEV_PRIMARY_URL}:10101}",
+            "use_path_style_endpoint": true
+          },
+          "cache": true
+        },
+        "sample-ingest": {
+          "driver": "dgi_s3",
+          "config": {
+            "key": "${FLYSYSTEM_S3_KEY:-ddevs3}",
+            "secret": "${FLYSYSTEM_S3_SECRET:-ddevs3secret}",
+            "bucket": "${FLYSYSTEM_S3_BUCKET:-flysystem}",
+            "public": false,
+            "region": "${FLYSYSTEM_S3_REGION:-us-east-1}",
+            "prefix": "sample-ingest",
+            "endpoint": "${FLYSYSTEM_S3_ENDPOINT:-${DDEV_PRIMARY_URL}:10101}",
+            "use_path_style_endpoint": true
+          },
+          "cache": true
+        }
+      }

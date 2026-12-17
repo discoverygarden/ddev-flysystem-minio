@@ -1,4 +1,4 @@
-name: flysystem-minio
+name: flysystem-s3
 
 # ddev constraints:
 # - 1.22.5 bumped docker-composer to include docker-composer 2.23.1+, such
@@ -7,10 +7,21 @@ name: flysystem-minio
 # - 1.25.0 broke some of the inter-container comms (fixed in 1.25.1)
 ddev_version_constraint: '>= v1.25.1'
 
-dependencies:
-  - minio
+pre_install_actions:
+  - |
+    #ddev-description:Check for the MinIO-based add-ons this replaces
+    for old in flysystem-minio minio; do
+      if [ -d "${DDEV_APPROOT}/.ddev/addon-metadata/${old}" ]; then
+        echo "The '${old}' add-on is installed; this add-on replaces it. Remove it first:"
+        echo "  ddev add-on remove flysystem-minio"
+        echo "  ddev add-on remove minio"
+        exit 1
+      fi
+    done
 
 project_files:
-  - commands/minio/create-buckets
-  - docker-compose.web-flysystem.yaml
-  - config.flysystem-minio.yaml
+  - commands/host/rustfs
+  - commands/web/create-buckets
+  - config.flysystem-s3.yaml
+  - docker-compose.rustfs.yaml
+  - docker-compose.web-flysystem-s3.yaml

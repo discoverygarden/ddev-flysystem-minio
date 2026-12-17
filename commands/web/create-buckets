@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+#ddev-generated
+## Description: Creates the flysystem bucket and applies its CORS rules
+## Usage: create-buckets [-f]
+## Flags: [{"Usage": "recreates the bucket, deleting its contents", "Shorthand": "f"}]
+
+set -euo pipefail
+
+force=false
+while getopts "f" flag; do
+  case $flag in
+    f) force=true ;;
+    \?) echo "Invalid arguments" >&2; exit 1 ;;
+  esac
+done
+
+endpoint="${FLYSYSTEM_S3_ENDPOINT}"
+bucket="${FLYSYSTEM_S3_BUCKET}"
+bucket_url="${endpoint}/${bucket}"
+
+s3() {
+  curl -sS --aws-sigv4 "aws:amz:${FLYSYSTEM_S3_REGION}:s3" \
+    --user "${FLYSYSTEM_S3_KEY}:${FLYSYSTEM_S3_SECRET}" "$@"
+}
+
+# The status of a HEAD of the bucket: 200 if present, 404 if not, and 000 if
+# the endpoint isn't answering (yet).
+bucket_status() {
+  s3 -o /dev/null -w '%{http_code}' -I "${bucket_url}" 2>/dev/null || true
+}
+
+for _ in $(seq 1 30); do
+  status=$(bucket_status)
+  [ "$status" != "000" ] && break
+  sleep 1
+done
+case "$status" in
+  200|404) ;;
+  000) echo "The S3 endpoint ${endpoint} is not answering." >&2; exit 1 ;;
+  *) echo "Unexpected status ${status} checking ${bucket_url}." >&2; exit 1 ;;
+esac
+
+if [ "$force" = "true" ] && [ "$status" = "200" ]; then
+  echo "Deleting bucket ${bucket}"
+  # RustFS (like MinIO) deletes a non-empty bucket when asked to force it.
+  s3 -f -o /dev/null -X DELETE -H "x-rustfs-force-delete: true" "${bucket_url}"
+  status=404
+fi
+
+if [ "$status" = "404" ]; then
+  echo "Creating bucket ${bucket}"
+  s3 -f -o /dev/null -X PUT "${bucket_url}"
+else
+  echo "The bucket ${bucket} already exists"
+fi
+
+# Allow the project's own origins to read objects cross-origin, which the
+# pre-signed redirects of dgi_i8_helper_flysystem_s3 need for media elements
+# with crossorigin="anonymous". Applied on each run, so that a change of the
+# project's hostnames is picked up.
+origins=""
+IFS=',' read -ra hostnames <<< "${DDEV_HOSTNAME}"
+for hostname in "${hostnames[@]}"; do
+  origins+="<AllowedOrigin>https://${hostname}</AllowedOrigin><AllowedOrigin>http://${hostname}</AllowedOrigin>"
+done
+cors="<CORSConfiguration><CORSRule>${origins}<AllowedMethod>GET</AllowedMethod><AllowedMethod>HEAD</AllowedMethod><AllowedHeader>*</AllowedHeader><ExposeHeader>Accept-Ranges</ExposeHeader><ExposeHeader>Content-Length</ExposeHeader><ExposeHeader>Content-Range</ExposeHeader><ExposeHeader>ETag</ExposeHeader><MaxAgeSeconds>3600</MaxAgeSeconds></CORSRule></CORSConfiguration>"
+s3 -f -o /dev/null -X PUT "${bucket_url}?cors" \
+  -H "Content-Type: application/xml" \
+  -H "Content-MD5: $(printf '%s' "$cors" | openssl md5 -binary | base64)" \
+  --data-binary "$cors"
+echo "Applied CORS rules to ${bucket}"
