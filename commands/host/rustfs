@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#ddev-generated
+## Description: Launch the RustFS console in the browser
+## Usage: rustfs
+## Example: "ddev rustfs"
+ddev launch :9090
